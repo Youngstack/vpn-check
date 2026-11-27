@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="节点诊断">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#f6f4ef">
+  <title>VPN 节点诊断</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --ink: #1c1917;
+      --muted: #6b6560;
+      --line: #e7e2da;
+      --soft: #efece6;
+      --btn: #1c1917;
+      --btn-text: #ffffff;
+      --btn-off: #a8a29e;
+      --good: #157a3a;
+      --good-bg: #e8f6ec;
+      --warn: #9a6b00;
+      --warn-bg: #fbf3dd;
+      --bad: #c42b2b;
+      --bad-bg: #fdecec;
+      --info: #1d4f91;
+      --info-bg: #e8f0fa;
+      --shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 8px 24px rgba(28, 25, 23, 0.05);
+      --radius: 16px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12110f;
+        --card: #1c1b18;
+        --ink: #f5f2eb;
+        --muted: #a8a29e;
+        --line: #2e2c28;
+        --soft: #26241f;
+        --btn: #f5f2eb;
+        --btn-text: #1c1917;
+        --btn-off: #57534e;
+        --good: #4ade80;
+        --good-bg: #14251a;
+        --warn: #fbbf24;
+        --warn-bg: #2a230f;
+        --bad: #f87171;
+        --bad-bg: #2a1414;
+        --info: #93c5fd;
+        --info-bg: #152033;
+        --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+      }
+      meta[name="theme-color"] { content: #12110f; }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      padding: calc(20px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+    }
+    main { max-width: 640px; margin: 0 auto; }
+    h1 {
+      font-size: 1.7rem;
+      letter-spacing: -0.03em;
+      margin: 0 0 8px;
+      font-weight: 700;
+    }
+    .lead {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    h2 {
+      font-size: 0.78rem;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.95rem;
+      min-height: 40px;
+      min-width: 44px;
+      font-weight: 600;
+      font-family: inherit;
+    }
+    .pill[aria-pressed="true"] {
+      background: var(--btn);
+      color: var(--btn-text);
+      border-color: var(--btn);
+    }
+    .primary, .ghost {
+      appearance: none;
+      width: 100%;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 1.12rem;
+      font-weight: 700;
+      min-height: 54px;
+      margin-top: 14px;
+      letter-spacing: 0.02em;
+    }
+    .primary {
+      border: 0;
+      background: var(--btn);
+      color: var(--btn-text);
+    }
+    .primary:disabled { background: var(--btn-off); }
+    .ghost {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      margin-top: 8px;
+    }
+    .progress {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .ip-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .ip-item .k {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .ip-item .v {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.92rem;
+      word-break: break-all;
+      margin-top: 2px;
+    }
+    .ip-item .meta { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 2px 8px;
+      vertical-align: middle;
+    }
+    .badge.good { color: var(--good); background: var(--good-bg); }
+    .badge.warn { color: var(--warn); background: var(--warn-bg); }
+    .badge.bad { color: var(--bad); background: var(--bad-bg); }
+    .badge.neutral { color: var(--muted); background: var(--soft); }
+    .verdict {
+      padding: 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+    .verdict.good { background: var(--good-bg); border-color: transparent; }
+    .verdict.warn { background: var(--warn-bg); border-color: transparent; }
+    .verdict.bad { background: var(--bad-bg); border-color: transparent; }
+    .verdict.info { background: var(--info-bg); border-color: transparent; }
+    .verdict h2 { color: inherit; margin-bottom: 8px; }
+    .verdict p { margin: 0 0 8px; }
+    .verdict p:last-child { margin-bottom: 0; }
+    .target {
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+    }
+    .target:first-of-type { border-top: 0; padding-top: 0; }
+    .target:last-child { padding-bottom: 0; }
+    .t-name { font-weight: 650; }
+    .t-desc { color: var(--muted); font-size: 0.82rem; }
+    .t-ms {
+      font-variant-numeric: tabular-nums;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .t-stats { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+    .dots { margin-top: 6px; letter-spacing: 3px; font-size: 0.85rem; }
+    .dot-ok { color: var(--good); }
+    .dot-bad { color: var(--bad); }
+    .dot-pending { color: var(--line); }
+    .foot {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 8px;
+    }
+    .foot p { margin: 0 0 8px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>VPN 节点诊断</h1>
+    <p class="lead">用 Safari 打开本页，连上要测的节点后再点开始。用来判断 X/Twitter 是主站不通、图片 CDN 出问题，还是节点整体异常。</p>
+
+    <section class="card" id="ip-card">
+      <h2>出口 IP</h2>
+      <div id="ip-body"><p class="t-desc">点开始后检测。连上 VPN 后，这里应显示节点机房的出口，而不是家里宽带的 IP。</p></div>
+    </section>
+
+    <section class="card">
+      <div class="row-between">
+        <h2 style="margin:0">连续检测</h2>
+        <div class="pills" role="radiogroup" aria-label="检测次数" id="round-pills">
+          <button type="button" class="pill" data-n="1" aria-pressed="true">1 次</button>
+          <button type="button" class="pill" data-n="3" aria-pressed="false">3 次</button>
+          <button type="button" class="pill" data-n="5" aria-pressed="false">5 次</button>
+          <button type="button" class="pill" data-n="10" aria-pressed="false">10 次</button>
+        </div>
+      </div>
+      <p class="t-desc" style="margin:10px 0 0">选 5 次或 10 次更容易抓住偶发失败和延迟抖动。</p>
+      <button type="button" class="primary" id="start-btn">开始检测</button>
+      <button type="button" class="ghost hidden" id="stop-btn">停止</button>
+      <p class="progress hidden" id="progress"></p>
+    </section>
+
+    <section id="verdict" class="verdict hidden"></section>
+
+    <section class="card hidden" id="tw-card">
+      <h2>X / Twitter</h2>
+      <div id="tw-body"></div>
+    </section>
+
+    <section class="card hidden" id="ctrl-card">
+      <h2>对照目标</h2>
+      <div id="ctrl-body"></div>
+    </section>
+
+    <footer class="foot">
+      <p>说明：浏览器无法单独测出 DNS 或 TCP 握手耗时，这里的时间包含 DNS、TCP、TLS 和收到响应（或图片解码）的全过程。</p>
+      <p>对不能跨域读取的地址，只能判断通不通，看不到 HTTP 状态码。只要连接完成并收到响应就算成功（包括 404）。</p>
+      <p>若某次只有几十毫秒且页面标了「可能是缓存」，该次不能当作真实线路质量。</p>
+      <p>请用 iOS Safari 打开，并确认 Shadowrocket 已连上要测的节点。不要把本页部署到那台 VPS 上测，否则测到的不是你手机走节点的路径。</p>
+    </footer>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+
+  var TIMEOUT = 8000;
+  var SLOW_MS = 1500;
+  var CACHE_MS = 40;
+
+  var COUNTRY_ZH = {
+    US: "美国", CN: "中国", HK: "香港", TW: "台湾", MO: "澳门",
+    JP: "日本", KR: "韩国", SG: "新加坡", DE: "德国", NL: "荷兰",
+    GB: "英国", UK: "英国", FR: "法国", CA: "加拿大", AU: "澳大利亚",
+    IN: "印度", RU: "俄罗斯", BR: "巴西", IT: "意大利", ES: "西班牙",
+    SE: "瑞典", NO: "挪威", FI: "芬兰", CH: "瑞士", AT: "奥地利",
+    IE: "爱尔兰", BE: "比利时", PL: "波兰", CZ: "捷克", PT: "葡萄牙",
+    TR: "土耳其", AE: "阿联酋", SA: "沙特", IL: "以色列", ZA: "南非",
+    MX: "墨西哥", AR: "阿根廷", CL: "智利", ID: "印度尼西亚", MY: "马来西亚",
+    TH: "泰国", VN: "越南", PH: "菲律宾", NZ: "新西兰", DK: "丹麦",
+    LU: "卢森堡", RO: "罗马尼亚", UA: "乌克兰", KZ: "哈萨克斯坦"
+  };
+
+  var TARGETS = [
+    { id: "xcom", group: "twitter", name: "x.com", desc: "X 主站连通性", kind: "fetch",
+      url: "https://x.com/robots.txt", bust: true },
+    { id: "abs", group: "twitter", name: "abs.twimg.com", desc: "静态资源 CDN", kind: "image",
+      url: "https://abs.twimg.com/sticky/default_profile_images/default_profile_normal.png", bust: true },
+    { id: "pbs", group: "twitter", name: "pbs.twimg.com", desc: "图片 CDN（需成功解码）", kind: "image",
+      url: "https://pbs.twimg.com/media/HX-d14NWwAAiy4R.png?name=thumb", bust: false },
+    { id: "video", group: "twitter", name: "video.twimg.com", desc: "视频 CDN", kind: "fetch",
+      url: "https://video.twimg.com/", bust: true },
+    { id: "api", group: "twitter", name: "api.x.com", desc: "API 接口", kind: "fetch",
+      url: "https://api.x.com/", bust: true },
+    { id: "tco", group: "twitter", name: "t.co", desc: "短链接", kind: "fetch",
+      url: "https://t.co/robots.txt", bust: true },
+    { id: "google", group: "control", name: "google.com", desc: "对照：Google 连通性", kind: "fetch",
+      url: "https://www.google.com/generate_204", bust: true },
+    { id: "cf", group: "control", name: "cloudflare.com", desc: "对照：Cloudflare", kind: "image",
+      url: "https://www.cloudflare.com/favicon.ico", bust: true },
+    { id: "ytimg", group: "control", name: "i.ytimg.com", desc: "对照：YouTube 图片", kind: "image",
+      url: "https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg", bust: true },
+    { id: "baidu", group: "control", name: "baidu.com", desc: "对照：国内站点", kind: "image",
+      url: "https://www.baidu.com/favicon.ico", bust: true }
+  ];
+
+  var rounds = 1;
+  var runToken = 0;
+  var aborted = false;
+  var controllers = [];
+
+  var startBtn = document.getElementById("start-btn");
+  var stopBtn = document.getElementById("stop-btn");
+  var progressEl = document.getElementById("progress");
+  var ipBody = document.getElementById("ip-body");
+  var verdictEl = document.getElementById("verdict");
+  var twCard = document.getElementById("tw-card");
+  var twBody = document.getElementById("tw-body");
+  var ctrlCard = document.getElementById("ctrl-card");
+  var ctrlBody = document.getElementById("ctrl-body");
+
+  document.getElementById("round-pills").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-n]");
+    if (!btn || startBtn.disabled) return;
+    rounds = parseInt(btn.getAttribute("data-n"), 10);
+    document.querySelectorAll("#round-pills .pill").forEach(function (b) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+  });
+
+  startBtn.addEventListener("click", function () { startRun(); });
+  stopBtn.addEventListener("click", function () { stopRun(); });
+
+  function bust(url) {
+    var sep = url.indexOf("?") >= 0 ? "&" : "?";
+    return url + sep + "_t=" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function withTimeout(ms) {
+    var c = new AbortController();
+    controllers.push(c);
+    var t = setTimeout(function () { try { c.abort(); } catch (e) {} }, ms);
+    return { signal: c.signal, clear: function () { clearTimeout(t); } };
+  }
+
+  function isTimeoutError(err) {
+    return err && (err.name === "AbortError" || (err.message && /abort|timeout/i.test(err.message)));
+  }
+
+  function decodeObjectUrl(objectUrl, remainMs) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        img.onload = img.onerror = null;
+        reject(new Error("decode-timeout"));
+      }, Math.max(500, remainMs));
+      img.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        var w = img.naturalWidth, h = img.naturalHeight;
+        img.onload = img.onerror = null;
+        if (w > 0 && h > 0) resolve({ w: w, h: h });
+        else reject(new Error("decode"));
+      };
+      img.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        img.onload = img.onerror = null;
+        reject(new Error("decode"));
+      };
+      img.src = objectUrl;
+    });
+  }
+
+  function probeImageTag(url, timeoutMs) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      var start = performance.now();
+      var done = false;
+      var finish = function (result) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        img.onload = img.onerror = null;
+        try { img.src = ""; } catch (e) {}
+        resolve(result);
+      };
+      var timer = setTimeout(function () {
+        finish({ ok: false, ms: Math.round(performance.now() - start), method: "image", error: "超时", cached: false });
+      }, timeoutMs);
+      img.onload = function () {
+        var ms = Math.round(performance.now() - start);
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          finish({ ok: true, ms: ms, method: "image", width: img.naturalWidth, height: img.naturalHeight, cached: ms < CACHE_MS });
+        } else {
+          finish({ ok: false, ms: ms, method: "image", error: "图片无法解码", cached: false });
+        }
+      };
+      img.onerror = function () {
+        finish({ ok: false, ms: Math.round(performance.now() - start), method: "image", error: "加载失败", cached: false });
+      };
+      img.referrerPolicy = "no-referrer";
+      img.src = url;
+    });
+  }
+
+  async function probeFetch(url, timeoutMs) {
+    var tw = withTimeout(timeoutMs);
+    var start = performance.now();
+    try {
+      await fetch(url, {
+        method: "GET",
+        mode: "no-cors",
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: tw.signal
+      });
+      tw.clear();
+      var ms = Math.round(performance.now() - start);
+      return { ok: true, ms: ms, method: "fetch", cached: ms < CACHE_MS };
+    } catch (err) {
+      tw.clear();
+      var ms = Math.round(performance.now() - start);
+      return { ok: false, ms: ms, method: "fetch", error: isTimeoutError(err) ? "超时" : "连接失败", cached: false };
+    }
+  }
+
+  async function probeImage(url, timeoutMs, canBust) {
+    var finalUrl = canBust ? bust(url) : url;
+    var tw = withTimeout(timeoutMs);
+    var start = performance.now();
+    try {
+      var res = await fetch(finalUrl, {
+        method: "GET",
+        mode: "cors",
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: tw.signal
+      });
+      if (!res.ok) {
+        tw.clear();
+        return { ok: false, ms: Math.round(performance.now() - start), method: "image", error: "HTTP " + res.status, cached: false };
+      }
+      var blob = await res.blob();
+      var ctype = (blob.type || res.headers.get("content-type") || "").split(";")[0].trim();
+      if (ctype && ctype.indexOf("image/") !== 0 && ctype !== "application/octet-stream") {
+        tw.clear();
+        return { ok: false, ms: Math.round(performance.now() - start), method: "image", error: "返回的不是图片", cached: false };
+      }
+      var obj = URL.createObjectURL(blob);
+      try {
+        var remain = timeoutMs - (performance.now() - start);
+        var dim = await decodeObjectUrl(obj, remain);
+        tw.clear();
+        var ms = Math.round(performance.now() - start);
+        return { ok: true, ms: ms, method: "image", width: dim.w, height: dim.h, cached: false };
+      } finally {
+        URL.revokeObjectURL(obj);
+      }
+    } catch (err) {
+      tw.clear();
+      if (isTimeoutError(err) || (err && err.message === "decode-timeout")) {
+        return { ok: false, ms: Math.round(performance.now() - start), method: "image", error: "超时", cached: false };
+      }
+      if (err && err.message === "decode") {
+        return { ok: false, ms: Math.round(performance.now() - start), method: "image", error: "图片无法解码", cached: false };
+      }
+      // CORS 或网络失败：改用 Image()。可加缓存破坏参数的会换新 URL；pbs 不能乱加参数。
+      var tagUrl = canBust ? bust(url) : url;
+      var remain = timeoutMs - (performance.now() - start);
+      if (remain < 800) remain = 800;
+      return await probeImageTag(tagUrl, remain);
+    }
+  }
+
+  async function probeTarget(t) {
+    if (t.kind === "image") return probeImage(t.url, TIMEOUT, t.bust);
+    var url = t.bust ? bust(t.url) : t.url;
+    return probeFetch(url, TIMEOUT);
+  }
+
+  async function fetchText(url, timeoutMs) {
+    var tw = withTimeout(timeoutMs);
+    try {
+      var res = await fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: tw.signal
+      });
+      tw.clear();
+      if (!res.ok) throw new Error("http " + res.status);
+      return (await res.text()).trim();
+    } catch (err) {
+      tw.clear();
+      throw err;
+    }
+  }
+
+  async function fetchJson(url, timeoutMs) {
+    var text = await fetchText(url, timeoutMs);
+    return JSON.parse(text);
+  }
+
+  function parseIp(text) {
+    if (!text) return null;
+    var s = text.trim();
+    try {
+      var j = JSON.parse(s);
+      if (j && j.ip) s = String(j.ip);
+    } catch (e) {}
+    s = s.replace(/^"|"$/g, "").trim();
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(s)) return { ip: s, v: 4 };
+    if (s.indexOf(":") >= 0 && /^[0-9a-fA-F:]+$/.test(s)) return { ip: s, v: 6 };
+    return null;
+  }
+
+  async function firstOk(fns) {
+    var last = null;
+    for (var i = 0; i < fns.length; i++) {
+      try { return await fns[i](); }
+      catch (err) { last = err; }
+    }
+    throw last || new Error("fail");
+  }
+
+  async function lookupIP(kind) {
+    if (kind === 4) {
+      return firstOk([
+        function () { return fetchJson("https://api.ipify.org?format=json", 6000).then(function (j) { return parseIp(j.ip); }); },
+        function () { return fetchText("https://ipv4.icanhazip.com", 6000).then(parseIp); },
+        function () { return fetchText("https://v4.ident.me", 6000).then(parseIp); }
+      ]);
+    }
+    return firstOk([
+      function () { return fetchJson("https://api6.ipify.org?format=json", 6000).then(function (j) { return parseIp(j.ip); }); },
+      function () { return fetchText("https://ipv6.icanhazip.com", 6000).then(parseIp); },
+      function () { return fetchText("https://v6.ident.me", 6000).then(parseIp); }
+    ]);
+  }
+
+  async function lookupGeo(ip) {
+    try {
+      var j = await fetchJson("https://get.geojs.io/v1/ip/geo/" + encodeURIComponent(ip) + ".json", 6000);
+      return {
+        countryCode: j.country_code || j.country_code3 || "",
+        country: j.country || "",
+        org: j.organization_name || j.organization || j.org || "",
+        asn: j.asn ? String(j.asn) : ""
+      };
+    } catch (e) {}
+    try {
+      var j2 = await fetchJson("https://ipinfo.io/" + encodeURIComponent(ip) + "/json", 6000);
+      return {
+        countryCode: j2.country || "",
+        country: "",
+        org: j2.org || "",
+        asn: "",
+        city: j2.city || ""
+      };
+    } catch (e2) {
+      return null;
+    }
+  }
+
+  function countryLabel(geo) {
+    if (!geo) return "";
+    var zh = COUNTRY_ZH[(geo.countryCode || "").toUpperCase()];
+    var name = zh || geo.country || geo.countryCode || "";
+    var extra = [];
+    if (geo.city) extra.push(geo.city);
+    if (geo.org) extra.push(geo.org);
+    return name + (extra.length ? " · " + extra.join(" · ") : "");
+  }
+
+  function settle(p) {
+    return p.then(function (v) { return { ok: true, value: v }; }, function (e) { return { ok: false, error: e }; });
+  }
+
+  async function collectExitIP() {
+    var v4p = settle(lookupIP(4));
+    var v6p = settle(lookupIP(6));
+    var v64p = settle(fetchJson("https://api64.ipify.org?format=json", 6000).then(function (j) { return parseIp(j.ip); }));
+    var r = { v4: await v4p, v6: await v6p, v64: await v64p };
+    var geos = [];
+    if (r.v4.ok && r.v4.value) geos.push(lookupGeo(r.v4.value.ip).then(function (g) { r.v4.geo = g; }));
+    if (r.v6.ok && r.v6.value) geos.push(lookupGeo(r.v6.value.ip).then(function (g) { r.v6.geo = g; }));
+    await Promise.all(geos);
+    return r;
+  }
+
+  function ipBadge(ok) {
+    return ok
+      ? '<span class="badge good">成功</span>'
+      : '<span class="badge bad">失败</span>';
+  }
+
+  function renderIP(ip) {
+    var parts = [];
+    if (ip.v4.ok && ip.v4.value) {
+      parts.push('<div class="ip-item"><div class="k">IPv4 出口 ' + ipBadge(true) + '</div><div class="v">' +
+        esc(ip.v4.value.ip) + '</div><div class="meta">' + esc(countryLabel(ip.v4.geo) || "国家未知") + "</div></div>");
+    } else {
+      parts.push('<div class="ip-item"><div class="k">IPv4 出口 ' + ipBadge(false) + '</div><div class="v">未能获取</div><div class="meta">测不了 IPv4 出口时，Twitter 相关域名（强制走 IPv4 出站）很容易出问题。</div></div>');
+    }
+    if (ip.v6.ok && ip.v6.value) {
+      parts.push('<div class="ip-item"><div class="k">IPv6 出口 ' + ipBadge(true) + '</div><div class="v">' +
+        esc(ip.v6.value.ip) + '</div><div class="meta">' + esc(countryLabel(ip.v6.geo) || "国家未知") + "</div></div>");
+    } else {
+      parts.push('<div class="ip-item"><div class="k">IPv6 出口 ' + ipBadge(false) + '</div><div class="v">未能获取</div><div class="meta">当前节点入站是 IPv6，若这里失败，先确认已经连上 VPN。</div></div>');
+    }
+    if (ip.v64.ok && ip.v64.value) {
+      var lab = ip.v64.value.v === 6 ? "IPv6" : "IPv4";
+      parts.push('<div class="ip-item"><div class="k">浏览器优先栈</div><div class="v">' +
+        esc(ip.v64.value.ip) + '</div><div class="meta">api64.ipify.org 走的是 ' + lab + "</div></div>");
+    }
+    ipBody.innerHTML = '<div class="ip-grid">' + parts.join("") + "</div>";
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function toneFor(summary) {
+    if (summary.total === 0) return "neutral";
+    if (summary.ok === 0) return "bad";
+    if (summary.ok < summary.total) return "warn";
+    if (summary.avg != null && summary.avg >= SLOW_MS) return "warn";
+    return "good";
+  }
+
+  function labelFor(summary) {
+    if (summary.total === 0) return "等待";
+    if (summary.ok === 0) return summary.lastError === "超时" ? "超时" : "失败";
+    if (summary.ok < summary.total) return "间歇失败";
+    if (summary.avg != null && summary.avg >= SLOW_MS) return "偏慢";
+    return "正常";
+  }
+
+  function summarize(results) {
+    var ok = 0, times = [], lastError = "", cachedHits = 0;
+    results.forEach(function (r) {
+      if (!r) return;
+      if (r.ok) ok += 1;
+      if (typeof r.ms === "number") times.push(r.ms);
+      if (!r.ok && r.error) lastError = r.error;
+      if (r.cached) cachedHits += 1;
+    });
+    var min = times.length ? Math.min.apply(null, times) : null;
+    var max = times.length ? Math.max.apply(null, times) : null;
+    var avg = times.length ? Math.round(times.reduce(function (a, b) { return a + b; }, 0) / times.length) : null;
+    return { total: results.length, ok: ok, min: min, avg: avg, max: max, lastError: lastError, cachedHits: cachedHits };
+  }
+
+  function fmtMs(ms) {
+    if (ms == null) return "—";
+    if (ms < 1000) return ms + " ms";
+    return (ms / 1000).toFixed(2) + " s";
+  }
+
+  function renderTargets(state) {
+    function one(t) {
+      var s = summarize(state[t.id] || []);
+      var tone = toneFor(s);
+      var dots = (state[t.id] || []).map(function (r) {
+        if (!r) return '<span class="dot-pending">●</span>';
+        return r.ok ? '<span class="dot-ok">●</span>' : '<span class="dot-bad">●</span>';
+      }).join("");
+      var stats = "";
+      if (s.total === 1) {
+        var r0 = state[t.id][0];
+        if (r0 && r0.ok) {
+          stats = "耗时 " + fmtMs(r0.ms);
+          if (r0.width) stats += " · 解码 " + r0.width + "×" + r0.height;
+          if (r0.cached) stats += " · 可能是缓存";
+        } else if (r0) {
+          stats = (r0.error || "失败") + " · " + fmtMs(r0.ms);
+        }
+      } else if (s.total > 1) {
+        var rate = Math.round(s.ok / s.total * 100);
+        stats = "成功率 " + s.ok + "/" + s.total + "（" + rate + "%）";
+        if (s.min != null) stats += " · 最短 " + fmtMs(s.min) + " · 平均 " + fmtMs(s.avg) + " · 最长 " + fmtMs(s.max);
+        if (s.cachedHits) stats += " · " + s.cachedHits + " 次可能是缓存";
+      }
+      return '<div class="target" data-id="' + t.id + '">' +
+        '<div class="row-between">' +
+          '<div><div class="t-name">' + esc(t.name) + ' <span class="badge ' + tone + '">' + labelFor(s) + "</span></div>" +
+          '<div class="t-desc">' + esc(t.desc) + "</div></div>" +
+          '<div class="t-ms">' + (s.total === 1 ? fmtMs(s.avg) : (s.total ? Math.round(s.ok / s.total * 100) + "%" : "…")) + "</div>" +
+        "</div>" +
+        (stats ? '<div class="t-stats">' + esc(stats) + "</div>" : "") +
+        (s.total > 1 ? '<div class="dots" aria-hidden="true">' + dots + "</div>" : "") +
+      "</div>";
+    }
+    twBody.innerHTML = TARGETS.filter(function (t) { return t.group === "twitter"; }).map(one).join("");
+    ctrlBody.innerHTML = TARGETS.filter(function (t) { return t.group === "control"; }).map(one).join("");
+    twCard.classList.remove("hidden");
+    ctrlCard.classList.remove("hidden");
+  }
+
+  function rOf(state, id) { return summarize(state[id] || []); }
+  function allFail(s) { return s.total > 0 && s.ok === 0; }
+  function allOk(s) { return s.total > 0 && s.ok === s.total; }
+  function someFail(s) { return s.ok > 0 && s.ok < s.total; }
+  function isSlow(s) { return s.avg != null && s.avg >= SLOW_MS; }
+
+  function buildVerdict(state, ip) {
+    var xcom = rOf(state, "xcom");
+    var abs = rOf(state, "abs");
+    var pbs = rOf(state, "pbs");
+    var video = rOf(state, "video");
+    var api = rOf(state, "api");
+    var tco = rOf(state, "tco");
+    var google = rOf(state, "google");
+    var cf = rOf(state, "cf");
+    var ytimg = rOf(state, "ytimg");
+    var baidu = rOf(state, "baidu");
+    var tw = [xcom, abs, pbs, video, api, tco];
+    var foreign = [google, cf, ytimg];
+    var twOk = tw.filter(allOk).length;
+    var twFail = tw.filter(allFail).length;
+    var twFlaky = tw.filter(someFail).length;
+    var foreignOk = foreign.filter(allOk).length;
+    var foreignFail = foreign.filter(allFail).length;
+    var paras = [];
+    var tone = "good";
+
+    var v4ok = !!(ip && ip.v4 && ip.v4.ok);
+    var v6ok = !!(ip && ip.v6 && ip.v6.ok);
+
+    if (!v4ok && v6ok) {
+      tone = "bad";
+      paras.push("只拿到了 IPv6 出口，IPv4 出口失败。你的节点把 x.com、twimg.com、t.co 等域名强制走 IPv4 出站，这很可能就是 X 打不开、或只能出文字出不了图的原因。");
+    } else if (!v4ok && !v6ok) {
+      tone = "bad";
+      paras.push("IPv4 和 IPv6 出口都没拿到。先确认 Shadowrocket 已经连上节点，以及本页是用 Safari 打开的。");
+    }
+
+    if (allFail(xcom) && allFail(abs) && allFail(pbs) && allFail(video) && allFail(api) && allFail(tco) &&
+        foreignFail === foreign.length && allOk(baidu)) {
+      tone = "bad";
+      paras.push("国外站点全部失败，只有百度正常。更像是节点没连上（流量还在走国内网络），或节点出站整体挂了。请先确认已连上 DMIT 的 IPv6 节点后再测一次。");
+    } else if (twFail === tw.length && foreignOk === foreign.length) {
+      tone = "bad";
+      paras.push("Google、Cloudflare、YouTube 图片都正常，但 X/Twitter 相关域名全部失败。问题集中在节点到 Twitter 的出站（尤其是那条 IPv4-only 路由），不是整网挂了。");
+    } else if (twFail === tw.length && foreignFail === foreign.length && allFail(baidu)) {
+      tone = "bad";
+      paras.push("所有目标都失败，包括国内站点。更像是当前手机网络本身有问题，或 VPN 连上后流量全丢。可以先关掉节点直接访问百度对比一下。");
+    } else if (allOk(xcom) && allFail(pbs)) {
+      tone = "bad";
+      paras.push("x.com 本身能通，但 pbs.twimg.com 图片 CDN 失败（含解码）。这正是「文章能打开、图片出不来」的典型表现。问题在图片 CDN 或到 pbs.twimg.com 的路由，不是主站。");
+    } else if (allOk(xcom) && someFail(pbs)) {
+      tone = "warn";
+      paras.push("x.com 正常，但 pbs.twimg.com 图片 CDN 间歇失败。这会表现为有的图出得来、有的出不来，或刷新后才出来。");
+    } else if (allOk(xcom) && allFail(abs)) {
+      tone = "bad";
+      paras.push("主站能通，但 abs.twimg.com 静态资源 CDN 失败。页面可能缺图标、样式或脚本，看起来像是加载不完整。");
+    } else if (allOk(xcom) && allFail(video)) {
+      if (tone === "good") tone = "warn";
+      paras.push("主站能通，但 video.twimg.com 失败。文字和图片也许正常，视频会刷不出来。");
+    }
+
+    if (allFail(xcom) && (allOk(pbs) || allOk(abs))) {
+      tone = "bad";
+      paras.push("图片或静态 CDN 能通，但 x.com 主站失败。时间线和文章可能打不开，属于主站连通问题。");
+    }
+    if (allOk(xcom) && allFail(api)) {
+      if (tone === "good") tone = "warn";
+      paras.push("主站能握手，但 api.x.com 失败。可能出现时间线转圈、内容加载不完整。");
+    }
+    if (allOk(xcom) && allFail(tco)) {
+      if (tone === "good") tone = "warn";
+      paras.push("短链接域名 t.co 失败。推文里的链接或分享卡片可能打不开。");
+    }
+    if (allOk(baidu) === false && foreignOk === foreign.length && twOk > 0) {
+      if (tone === "good") tone = "info";
+      paras.push("国外目标正常，但百度失败。若 Shadowrocket 是全局代理，国内站点会绕到国外出口，百度有时会拦截机房 IP，这不一定代表节点坏了。");
+    }
+
+    var flakyOrSlow = twFlaky > 0 || tw.some(isSlow);
+    if (flakyOrSlow && tone !== "bad") {
+      tone = "warn";
+      if (twFlaky > 0) paras.push("部分 Twitter 相关域名出现间歇失败，更像线路不稳或拥塞，而不是完全不通。建议再跑一轮 5 次或 10 次对照。");
+      else paras.push("相关域名都能通，但延迟偏高（平均超过 1.5 秒）。弱网或抖动时容易超时，看起来就像「偶尔打不开」。");
+    }
+
+    if (!paras.length) {
+      if (twOk === tw.length && foreignOk === foreign.length) {
+        tone = tw.some(isSlow) ? "warn" : "good";
+        paras.push("这一轮全部成功。若使用中仍偶发失败，把次数调到 5 或 10 再测，抓延迟抖动和间歇失败。");
+      } else {
+        tone = "info";
+        paras.push("结果好坏参半，请对照下面各域名的成功率和延迟。可再跑一轮连续检测，看是不是偶发问题。");
+      }
+    }
+
+    var when = new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+    paras.push("检测时间（北京时间）：" + when + "。");
+
+    verdictEl.className = "verdict " + tone;
+    verdictEl.innerHTML = "<h2>诊断结论</h2>" + paras.map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("");
+    verdictEl.classList.remove("hidden");
+  }
+
+  function setRunning(on) {
+    startBtn.disabled = on;
+    startBtn.classList.toggle("hidden", on);
+    stopBtn.classList.toggle("hidden", !on);
+    progressEl.classList.toggle("hidden", !on);
+    document.querySelectorAll("#round-pills .pill").forEach(function (b) { b.disabled = on; });
+  }
+
+  function stopRun() {
+    aborted = true;
+    controllers.forEach(function (c) { try { c.abort(); } catch (e) {} });
+    progressEl.textContent = "已停止。";
+  }
+
+  async function startRun() {
+    runToken += 1;
+    var token = runToken;
+    aborted = false;
+    controllers = [];
+    var state = {};
+    TARGETS.forEach(function (t) { state[t.id] = []; });
+
+    setRunning(true);
+    verdictEl.classList.add("hidden");
+    ipBody.innerHTML = '<p class="t-desc">正在查询出口 IP…</p>';
+    progressEl.textContent = "正在查询出口 IP，并开始第 1/" + rounds + " 轮…";
+    renderTargets(state);
+
+    var ipPromise = collectExitIP().then(function (ip) {
+      if (token !== runToken) return ip;
+      renderIP(ip);
+      return ip;
+    }).catch(function () {
+      if (token !== runToken) return null;
+      ipBody.innerHTML = '<p class="t-desc">出口 IP 查询失败。若节点没连上，下面的国外目标多半也会失败。</p>';
+      return null;
+    });
+
+    var n = rounds;
+    for (var i = 0; i < n; i++) {
+      if (aborted || token !== runToken) break;
+      progressEl.textContent = "正在进行第 " + (i + 1) + "/" + n + " 轮（各域名同时请求）…";
+      var started = TARGETS.map(function (t) {
+        return probeTarget(t).then(function (res) {
+          if (token !== runToken) return;
+          state[t.id].push(res);
+          renderTargets(state);
+        }).catch(function () {
+          if (token !== runToken) return;
+          state[t.id].push({ ok: false, ms: TIMEOUT, method: t.kind, error: "连接失败", cached: false });
+          renderTargets(state);
+        });
+      });
+      await Promise.all(started);
+      if (i < n - 1 && !aborted) await sleep(350);
+    }
+
+    var ip = await ipPromise;
+    if (token !== runToken) return;
+    buildVerdict(state, ip);
+    setRunning(false);
+    startBtn.textContent = "再测一次";
+    if (aborted) progressEl.textContent = "已停止。下面是已完成的部分结果。";
+    else progressEl.textContent = "检测完成。";
+    progressEl.classList.remove("hidden");
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  if (/[?&]autostart=1(?:&|$)/.test(location.search)) {
+    startRun();
+  }
+})();
+</script>
+</body>
+</html>
