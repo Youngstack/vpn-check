@@ -10,6 +10,7 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="theme-color" content="#f6f4ef">
   <title>VPN 节点诊断</title>
+  <!-- vpn-check speedtest-v1 -->
   <style>
     :root {
       --bg: #f6f4ef;
@@ -216,12 +217,54 @@
     }
     .foot p { margin: 0 0 8px; }
     .hidden { display: none; }
+    .speed-intro { margin: 0 0 12px; color: var(--muted); font-size: 0.88rem; }
+    .field {
+      width: 100%;
+      margin-top: 8px;
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 16px;
+    }
+    .field:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .metric {
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 12px 10px;
+    }
+    .metric .lab { font-size: 0.75rem; color: var(--muted); }
+    .metric .num {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 1.35rem;
+      letter-spacing: -0.03em;
+      margin-top: 2px;
+    }
+    .metric .unit { font-size: 0.8rem; font-weight: 650; color: var(--muted); margin-left: 2px; }
+    .hist-item {
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+    }
+    .hist-item:first-child { border-top: 0; padding-top: 0; }
+    .hist-item:last-child { padding-bottom: 0; }
+    .hist-nums { font-variant-numeric: tabular-nums; font-weight: 650; margin-top: 4px; font-size: 0.92rem; }
+    .lbl-row { margin-top: 10px; }
+    .lbl-row .t-desc, .lbl-row h2 { margin-bottom: 8px; }
   </style>
 </head>
 <body>
   <main>
     <h1>VPN 节点诊断</h1>
-    <p class="lead">用 Safari 打开本页，连上要测的节点后再点开始。用来判断 X/Twitter 是主站不通、图片 CDN 出问题，还是节点整体异常。</p>
+    <p class="lead">用 Safari 打开本页，连上要测的节点后再操作。上面用来判断 X/Twitter 是主站不通、图片 CDN 出问题，还是节点整体异常；下面可以测上下行速度，方便对比 IPv4 和 IPv6 节点。</p>
 
     <section class="card" id="ip-card">
       <h2>出口 IP</h2>
@@ -256,11 +299,51 @@
       <div id="ctrl-body"></div>
     </section>
 
+    <section class="card" id="speed-card">
+      <h2>节点测速</h2>
+      <p class="speed-intro">对比不同节点的下行、上行和延迟。测速走 Cloudflare 公开接口，单次最多约 100 MB 流量（含上行和下行）。请尽量在 Wi-Fi 下进行，避免消耗紧张的移动数据。</p>
+      <div class="lbl-row">
+        <div class="t-desc">节点名称</div>
+        <div class="pills" role="radiogroup" aria-label="节点名称" id="speed-label-pills">
+          <button type="button" class="pill" data-label="V4" aria-pressed="false">V4</button>
+          <button type="button" class="pill" data-label="V6" aria-pressed="false">V6</button>
+        </div>
+        <input class="field" id="speed-label" type="text" maxlength="32" placeholder="或输入名称，例如 DMITV6" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="lbl-row">
+        <div class="t-desc">并行连接</div>
+        <div class="pills" role="radiogroup" aria-label="并行连接" id="speed-stream-pills">
+          <button type="button" class="pill" data-streams="1" aria-pressed="true">1 路</button>
+          <button type="button" class="pill" data-streams="4" aria-pressed="false">4 路</button>
+        </div>
+      </div>
+      <button type="button" class="primary" id="speed-start">开始测速</button>
+      <button type="button" class="ghost hidden" id="speed-stop">停止测速</button>
+      <p class="progress hidden" id="speed-progress"></p>
+      <div class="metrics" id="speed-metrics" hidden>
+        <div class="metric"><div class="lab">下行</div><div class="num" id="m-down">—</div></div>
+        <div class="metric"><div class="lab">上行</div><div class="num" id="m-up">—</div></div>
+        <div class="metric"><div class="lab">空闲延迟</div><div class="num" id="m-lat">—</div></div>
+        <div class="metric"><div class="lab">抖动</div><div class="num" id="m-jit">—</div></div>
+        <div class="metric"><div class="lab">负载延迟</div><div class="num" id="m-load">—</div></div>
+        <div class="metric"><div class="lab">本次流量</div><div class="num" id="m-data">—</div></div>
+      </div>
+    </section>
+
+    <section class="card" id="speed-hist-card">
+      <div class="row-between">
+        <h2 style="margin:0">测速记录</h2>
+        <button type="button" class="pill" id="speed-clear">清空记录</button>
+      </div>
+      <div id="speed-hist-body"><p class="t-desc">还没有测速记录。分别用 V4 和 V6 各测一次，就可以在这里对比。</p></div>
+    </section>
+
     <footer class="foot">
       <p>说明：浏览器无法单独测出 DNS 或 TCP 握手耗时，这里的时间包含 DNS、TCP、TLS 和收到响应（或图片解码）的全过程。</p>
       <p>对不能跨域读取的地址，只能判断通不通，看不到 HTTP 状态码。只要连接完成并收到响应就算成功（包括 404）。</p>
       <p>若某次只有几十毫秒且页面标了「可能是缓存」，该次不能当作真实线路质量。</p>
       <p>请用 iOS Safari 打开，并确认 Shadowrocket 已连上要测的节点。不要把本页部署到那台 VPS 上测，否则测到的不是你手机走节点的路径。</p>
+      <p>测速使用 Cloudflare 的公开接口（speed.cloudflare.com）。记录只保存在本机浏览器中，不会上传。</p>
     </footer>
   </main>
 
@@ -312,6 +395,7 @@
   var runToken = 0;
   var aborted = false;
   var controllers = [];
+  var lastExit = { v4: "", v6: "", text: "" };
 
   var startBtn = document.getElementById("start-btn");
   var stopBtn = document.getElementById("stop-btn");
@@ -627,6 +711,18 @@
         esc(ip.v64.value.ip) + '</div><div class="meta">api64.ipify.org 走的是 ' + lab + "</div></div>");
     }
     ipBody.innerHTML = '<div class="ip-grid">' + parts.join("") + "</div>";
+    rememberExit(ip);
+  }
+
+  function rememberExit(ip) {
+    lastExit = { v4: "", v6: "", text: "" };
+    if (!ip) return;
+    if (ip.v4 && ip.v4.ok && ip.v4.value) lastExit.v4 = ip.v4.value.ip;
+    if (ip.v6 && ip.v6.ok && ip.v6.value) lastExit.v6 = ip.v6.value.ip;
+    var parts = [];
+    if (lastExit.v4) parts.push(lastExit.v4);
+    if (lastExit.v6) parts.push(lastExit.v6);
+    lastExit.text = parts.join(" / ");
   }
 
   function esc(s) {
@@ -821,6 +917,8 @@
     stopBtn.classList.toggle("hidden", !on);
     progressEl.classList.toggle("hidden", !on);
     document.querySelectorAll("#round-pills .pill").forEach(function (b) { b.disabled = on; });
+    var speedStartBtn = document.getElementById("speed-start");
+    if (speedStartBtn) speedStartBtn.disabled = on;
   }
 
   function stopRun() {
@@ -886,8 +984,563 @@
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
   }
 
+  var SPEED_DOWN = "https://speed.cloudflare.com/__down?bytes=";
+  var SPEED_UP = "https://speed.cloudflare.com/__up";
+  var SPEED_CAP = 100 * 1000 * 1000;
+  var SPEED_HIST_KEY = "vpn-check-speed-history-v1";
+  var SPEED_HIST_MAX = 20;
+  var speedStreams = 1;
+  var speedAborted = false;
+  var speedAbortCtrl = null;
+  var speedRunning = false;
+  var usedBytes = 0;
+
+  var speedStart = document.getElementById("speed-start");
+  var speedStop = document.getElementById("speed-stop");
+  var speedProgress = document.getElementById("speed-progress");
+  var speedLabel = document.getElementById("speed-label");
+  var elDown = document.getElementById("m-down");
+  var elUp = document.getElementById("m-up");
+  var elLat = document.getElementById("m-lat");
+  var elJit = document.getElementById("m-jit");
+  var elLoad = document.getElementById("m-load");
+  var elData = document.getElementById("m-data");
+  var speedMetrics = document.getElementById("speed-metrics");
+
+  document.getElementById("speed-label-pills").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-label]");
+    if (!btn || speedRunning) return;
+    var lab = btn.getAttribute("data-label");
+    speedLabel.value = lab;
+    document.querySelectorAll("#speed-label-pills .pill").forEach(function (b) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+  });
+  speedLabel.addEventListener("input", function () {
+    var v = speedLabel.value.trim().toUpperCase();
+    document.querySelectorAll("#speed-label-pills .pill").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-label") === v ? "true" : "false");
+    });
+  });
+  document.getElementById("speed-stream-pills").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-streams]");
+    if (!btn || speedRunning) return;
+    speedStreams = parseInt(btn.getAttribute("data-streams"), 10) || 1;
+    document.querySelectorAll("#speed-stream-pills .pill").forEach(function (b) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+  });
+  speedStart.addEventListener("click", function () { startSpeed(); });
+  speedStop.addEventListener("click", function () { stopSpeed(); });
+  document.getElementById("speed-clear").addEventListener("click", function () {
+    if (!loadHistory().length) return;
+    if (!confirm("清空本机保存的全部测速记录？")) return;
+    try { localStorage.removeItem(SPEED_HIST_KEY); } catch (e) {}
+    renderHistory();
+  });
+
+  function setSpeedRunning(on) {
+    speedRunning = on;
+    speedStart.disabled = on;
+    speedStart.classList.toggle("hidden", on);
+    speedStop.classList.toggle("hidden", !on);
+    speedProgress.classList.toggle("hidden", !on);
+    startBtn.disabled = on;
+    document.querySelectorAll("#speed-label-pills .pill, #speed-stream-pills .pill").forEach(function (b) { b.disabled = on; });
+    speedLabel.disabled = on;
+  }
+
+  function stopSpeed() {
+    speedAborted = true;
+    if (speedAbortCtrl) {
+      try { speedAbortCtrl.abort(); } catch (e) {}
+    }
+    speedProgress.textContent = "正在停止…";
+  }
+
+  function fmtMbps(v) {
+    if (v == null || !isFinite(v)) return "—";
+    var n = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+    return n + '<span class="unit">Mbps</span>';
+  }
+  function fmtMsNum(v) {
+    if (v == null || !isFinite(v)) return "—";
+    var n = v >= 100 ? String(Math.round(v)) : v.toFixed(1);
+    return n + '<span class="unit">ms</span>';
+  }
+  function fmtData(bytes) {
+    if (!bytes) return "0 MB";
+    if (bytes < 1000 * 1000) return (bytes / 1000).toFixed(0) + " KB";
+    return (bytes / (1000 * 1000)).toFixed(1) + " MB";
+  }
+  function toMbps(bytes, ms) {
+    if (!ms || ms <= 0 || !bytes) return 0;
+    return (bytes * 8) / (ms / 1000) / 1e6;
+  }
+  function median(arr) {
+    if (!arr.length) return null;
+    var a = arr.slice().sort(function (x, y) { return x - y; });
+    var mid = Math.floor(a.length / 2);
+    return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+  }
+  function jitterOf(arr) {
+    if (arr.length < 2) return null;
+    var m = median(arr);
+    var cleaned = arr;
+    if (m != null) {
+      var f = arr.filter(function (x) { return x <= m * 3 && x >= 0; });
+      if (f.length >= 2) cleaned = f;
+    }
+    if (cleaned.length < 2) return null;
+    var s = 0;
+    for (var i = 1; i < cleaned.length; i++) s += Math.abs(cleaned[i] - cleaned[i - 1]);
+    return s / (cleaned.length - 1);
+  }
+
+  function loadHistory() {
+    try {
+      var raw = localStorage.getItem(SPEED_HIST_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveHistory(arr) {
+    try { localStorage.setItem(SPEED_HIST_KEY, JSON.stringify(arr.slice(0, SPEED_HIST_MAX))); } catch (e) {}
+  }
+  function renderHistory() {
+    var arr = loadHistory();
+    var body = document.getElementById("speed-hist-body");
+    if (!arr.length) {
+      body.innerHTML = '<p class="t-desc">还没有测速记录。分别用 V4 和 V6 各测一次，就可以在这里对比。</p>';
+      return;
+    }
+    body.innerHTML = arr.map(function (r) {
+      var when = new Date(r.t).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      var bits = [];
+      if (r.down != null) bits.push("下行 " + (r.down >= 10 ? r.down.toFixed(1) : r.down.toFixed(2)) + " Mbps");
+      if (r.up != null) bits.push("上行 " + (r.up >= 10 ? r.up.toFixed(1) : r.up.toFixed(2)) + " Mbps");
+      if (r.latency != null) bits.push("延迟 " + Math.round(r.latency) + " ms");
+      if (r.jitter != null) bits.push("抖动 " + (r.jitter < 10 ? r.jitter.toFixed(1) : Math.round(r.jitter)) + " ms");
+      if (r.loaded != null) bits.push("负载 " + Math.round(r.loaded) + " ms");
+      var partial = r.partial ? ' <span class="badge warn">未完成</span>' : "";
+      return '<div class="hist-item"><div class="row-between"><div><span class="badge good">' + esc(r.label || "未命名") + "</span>" + partial +
+        ' <span class="t-desc">' + esc(when) + "</span></div>" +
+        '<div class="t-desc">' + (r.streams || 1) + " 路</div></div>" +
+        '<div class="hist-nums">' + esc(bits.join(" · ")) + "</div>" +
+        (r.ip ? '<div class="t-desc">出口 ' + esc(r.ip) + "</div>" : "") +
+        "</div>";
+    }).join("");
+  }
+  renderHistory();
+
+  function remainBudget() { return SPEED_CAP - usedBytes; }
+  function canSpend(n) { return n > 0 && n <= remainBudget(); }
+
+  async function pingOnce(signal) {
+    var start = performance.now();
+    var res = await fetch(SPEED_DOWN + "0&r=" + Date.now() + "_" + Math.random().toString(36).slice(2, 8), {
+      method: "GET",
+      cache: "no-store",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      signal: signal
+    });
+    if (!res.ok) throw new Error("http " + res.status);
+    await res.arrayBuffer();
+    return performance.now() - start;
+  }
+
+  async function measureIdle(signal, count) {
+    var samples = [];
+    for (var i = 0; i < count; i++) {
+      if (signal && signal.aborted) break;
+      try {
+        var ms = await pingOnce(signal);
+        if (i >= 2) samples.push(ms);
+        if (samples.length) {
+          elLat.innerHTML = fmtMsNum(median(samples));
+          elJit.innerHTML = fmtMsNum(jitterOf(samples));
+        }
+      } catch (err) {
+        if (isTimeoutError(err) && speedAborted) throw err;
+      }
+    }
+    return { latency: median(samples), jitter: jitterOf(samples), samples: samples };
+  }
+
+  function attachParentAbort(controller, parent) {
+    if (!parent) return function () {};
+    if (parent.aborted) {
+      try { controller.abort(); } catch (e) {}
+      return function () {};
+    }
+    var fn = function () { try { controller.abort(); } catch (e) {} };
+    parent.addEventListener("abort", fn);
+    return function () { parent.removeEventListener("abort", fn); };
+  }
+
+  async function downloadOnce(bytes, timeoutMs, parent, onBytes) {
+    var ctrl = new AbortController();
+    var detach = attachParentAbort(ctrl, parent);
+    var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, timeoutMs);
+    var url = SPEED_DOWN + bytes + "&r=" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    var start = performance.now();
+    var received = 0;
+    var marks = [];
+    try {
+      var res = await fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: ctrl.signal
+      });
+      if (!res.ok) throw new Error("http " + res.status);
+      if (!res.body || !res.body.getReader) {
+        var buf = await res.arrayBuffer();
+        received = buf.byteLength;
+        usedBytes += received;
+        if (onBytes) onBytes(received);
+        return { bytes: received, ms: performance.now() - start, marks: [{ t: performance.now() - start, b: received }] };
+      }
+      var reader = res.body.getReader();
+      while (true) {
+        var chunk = await reader.read();
+        if (chunk.done) break;
+        received += chunk.value.byteLength;
+        usedBytes += chunk.value.byteLength;
+        marks.push({ t: performance.now() - start, b: received });
+        if (onBytes) onBytes(received);
+        if (usedBytes >= SPEED_CAP) {
+          try { ctrl.abort(); } catch (e) {}
+          break;
+        }
+      }
+      return { bytes: received, ms: performance.now() - start, marks: marks };
+    } catch (err) {
+      if (received > 200 * 1000) {
+        return { bytes: received, ms: performance.now() - start, marks: marks, partial: true };
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      detach();
+    }
+  }
+
+  function steadyMbps(result) {
+    if (!result || !result.bytes || !result.ms) return 0;
+    var marks = result.marks || [];
+    if (marks.length >= 4) {
+      var cutT = result.ms * 0.4;
+      var cut = marks[0];
+      for (var i = 0; i < marks.length; i++) {
+        if (marks[i].t >= cutT) { cut = marks[i]; break; }
+      }
+      var db = result.bytes - cut.b;
+      var dt = result.ms - cut.t;
+      if (db > 50 * 1000 && dt > 80) return toMbps(db, dt);
+    }
+    return toMbps(result.bytes, result.ms);
+  }
+
+  async function downloadParallel(bytesEach, streams, timeoutMs, parent, onLive) {
+    var totals = [];
+    var i;
+    for (i = 0; i < streams; i++) totals[i] = 0;
+    var start = performance.now();
+    var report = function () {
+      var sum = 0;
+      for (var j = 0; j < totals.length; j++) sum += totals[j];
+      var ms = performance.now() - start;
+      if (onLive) onLive(sum, ms);
+    };
+    var parts = [];
+    for (i = 0; i < streams; i++) {
+      (function (idx) {
+        parts.push(downloadOnce(bytesEach, timeoutMs, parent, function (n) {
+          totals[idx] = n;
+          report();
+        }));
+      })(i);
+    }
+    var results = await Promise.all(parts);
+    var bytes = 0, marksAll = [];
+    for (i = 0; i < results.length; i++) {
+      bytes += results[i].bytes;
+      marksAll = marksAll.concat(results[i].marks || []);
+    }
+    var ms = performance.now() - start;
+    return { bytes: bytes, ms: ms, marks: marksAll.sort(function (a, b) { return a.t - b.t; }) };
+  }
+
+  function makeBlob(size) {
+    var chunk = new Uint8Array(64 * 1024);
+    for (var i = 0; i < chunk.length; i++) chunk[i] = (i * 13) & 0xff;
+    var parts = [];
+    var left = size;
+    while (left > 0) {
+      var n = Math.min(left, chunk.length);
+      parts.push(n === chunk.length ? chunk : chunk.subarray(0, n));
+      left -= n;
+    }
+    return new Blob(parts, { type: "application/octet-stream" });
+  }
+
+  function uploadOnce(blob, timeoutMs, parent, onBytes) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      var start = performance.now();
+      var lastLoaded = 0;
+      xhr.open("POST", SPEED_UP + "?r=" + Date.now() + "_" + Math.random().toString(36).slice(2, 8));
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      xhr.timeout = timeoutMs;
+      var finished = false;
+      var finish = function (fn) {
+        if (finished) return;
+        finished = true;
+        if (parent) parent.removeEventListener("abort", onAbort);
+        fn();
+      };
+      var onAbort = function () { try { xhr.abort(); } catch (e) {} };
+      if (parent) {
+        if (parent.aborted) { reject(new DOMException("Aborted", "AbortError")); return; }
+        parent.addEventListener("abort", onAbort);
+      }
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable) return;
+        var delta = e.loaded - lastLoaded;
+        if (delta > 0) {
+          usedBytes += delta;
+          lastLoaded = e.loaded;
+        }
+        if (onBytes) onBytes(e.loaded);
+      };
+      xhr.onload = function () {
+        if (lastLoaded < blob.size) usedBytes += (blob.size - lastLoaded);
+        lastLoaded = blob.size;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          finish(function () { resolve({ bytes: blob.size, ms: performance.now() - start }); });
+        } else {
+          finish(function () { reject(new Error("http " + xhr.status)); });
+        }
+      };
+      xhr.onerror = function () {
+        if (lastLoaded > 200 * 1000) {
+          finish(function () { resolve({ bytes: lastLoaded, ms: performance.now() - start, partial: true }); });
+        } else finish(function () { reject(new Error("upload fail")); });
+      };
+      xhr.onabort = function () {
+        if (lastLoaded > 200 * 1000 && !speedAborted) {
+          finish(function () { resolve({ bytes: lastLoaded, ms: performance.now() - start, partial: true }); });
+        } else finish(function () { reject(new DOMException("Aborted", "AbortError")); });
+      };
+      xhr.ontimeout = function () {
+        if (lastLoaded > 200 * 1000) {
+          finish(function () { resolve({ bytes: lastLoaded, ms: performance.now() - start, partial: true }); });
+        } else finish(function () { reject(new Error("timeout")); });
+      };
+      xhr.send(blob);
+    });
+  }
+
+  async function uploadParallel(bytesEach, streams, timeoutMs, parent, onLive) {
+    var blob = makeBlob(bytesEach);
+    var totals = [];
+    var i;
+    for (i = 0; i < streams; i++) totals[i] = 0;
+    var start = performance.now();
+    var report = function () {
+      var sum = 0;
+      for (var j = 0; j < totals.length; j++) sum += totals[j];
+      if (onLive) onLive(sum, performance.now() - start);
+    };
+    var parts = [];
+    for (i = 0; i < streams; i++) {
+      (function (idx) {
+        parts.push(uploadOnce(blob, timeoutMs, parent, function (n) {
+          totals[idx] = n;
+          report();
+        }));
+      })(i);
+    }
+    var results = await Promise.all(parts);
+    var bytes = 0;
+    for (i = 0; i < results.length; i++) bytes += results[i].bytes;
+    return { bytes: bytes, ms: performance.now() - start };
+  }
+
+  function phaseSizes(streams) {
+    return streams <= 1 ? [1000000, 10000000, 25000000] : [1000000, 10000000];
+  }
+  function phaseTimeout(bytesEach) {
+    if (bytesEach <= 1500000) return 15000;
+    if (bytesEach <= 12000000) return 20000;
+    return 25000;
+  }
+  function fmtSize(bytes) {
+    return (bytes / 1000000).toFixed(bytes % 1000000 === 0 ? 0 : 1) + " MB";
+  }
+
+  async function startSpeed() {
+    if (speedRunning) return;
+    speedAborted = false;
+    speedAbortCtrl = new AbortController();
+    usedBytes = 0;
+    var streams = speedStreams;
+    var label = (speedLabel.value || "").trim() || "未命名";
+    var signal = speedAbortCtrl.signal;
+    var result = { down: null, up: null, latency: null, jitter: null, loaded: null, partial: false };
+
+    setSpeedRunning(true);
+    speedMetrics.hidden = false;
+    elDown.innerHTML = "—";
+    elUp.innerHTML = "—";
+    elLat.innerHTML = "—";
+    elJit.innerHTML = "—";
+    elLoad.innerHTML = "—";
+    elData.innerHTML = "0<span class=\"unit\">MB</span>";
+
+    var ipPromise = collectExitIP().then(function (ip) {
+      rememberExit(ip);
+      if (ip) renderIP(ip);
+      return lastExit.text;
+    }).catch(function () { return lastExit.text || ""; });
+
+    try {
+      speedProgress.textContent = "正在测空闲延迟…";
+      var idle = await measureIdle(signal, 12);
+      result.latency = idle.latency;
+      result.jitter = idle.jitter;
+      elLat.innerHTML = fmtMsNum(result.latency);
+      elJit.innerHTML = fmtMsNum(result.jitter);
+
+      var sizes = phaseSizes(streams);
+      var downRates = [];
+      var loadedSamples = [];
+      var i;
+      for (i = 0; i < sizes.length; i++) {
+        if (signal.aborted) break;
+        var each = sizes[i];
+        var totalNeed = each * streams;
+        if (totalNeed > remainBudget()) {
+          each = Math.floor(remainBudget() / streams);
+          if (each < 400000) break;
+        }
+        if (downRates.length && downRates[downRates.length - 1] < 2 && each >= 20000000) continue;
+        var isLast = i === sizes.length - 1;
+        speedProgress.textContent = "正在测下行 " + fmtSize(each) + (streams > 1 ? " × " + streams + " 路" : "") + "…";
+        var loadOn = isLast;
+        var loadStop = false;
+        var loadLoop = null;
+        if (loadOn) {
+          loadLoop = (async function () {
+            while (!loadStop && !signal.aborted) {
+              try {
+                var ms = await pingOnce(signal);
+                if (!loadStop) {
+                  loadedSamples.push(ms);
+                  elLoad.innerHTML = fmtMsNum(median(loadedSamples));
+                }
+              } catch (e) {}
+            }
+          })();
+        }
+        try {
+          var dl = await downloadParallel(each, streams, phaseTimeout(each), signal, function (bytes, ms) {
+            elDown.innerHTML = fmtMbps(toMbps(bytes, ms));
+            elData.innerHTML = (usedBytes / 1e6).toFixed(1) + '<span class="unit">MB</span>';
+          });
+          var rate = steadyMbps(dl);
+          if (rate > 0) {
+            downRates.push(rate);
+            elDown.innerHTML = fmtMbps(rate);
+          }
+        } finally {
+          loadStop = true;
+          if (loadLoop) {
+            try { await loadLoop; } catch (e) {}
+          }
+        }
+        elData.innerHTML = (usedBytes / 1e6).toFixed(1) + '<span class="unit">MB</span>';
+      }
+      if (downRates.length) result.down = Math.max.apply(null, downRates);
+      if (loadedSamples.length) result.loaded = median(loadedSamples);
+      elDown.innerHTML = fmtMbps(result.down);
+      elLoad.innerHTML = fmtMsNum(result.loaded);
+
+      sizes = phaseSizes(streams);
+      var upRates = [];
+      for (i = 0; i < sizes.length; i++) {
+        if (signal.aborted) break;
+        var eachU = sizes[i];
+        var needU = eachU * streams;
+        if (needU > remainBudget()) {
+          eachU = Math.floor(remainBudget() / streams);
+          if (eachU < 400000) break;
+        }
+        speedProgress.textContent = "正在测上行 " + fmtSize(eachU) + (streams > 1 ? " × " + streams + " 路" : "") + "…";
+        var ul = await uploadParallel(eachU, streams, phaseTimeout(eachU), signal, function (bytes, ms) {
+          elUp.innerHTML = fmtMbps(toMbps(bytes, ms));
+          document.getElementById("m-data").innerHTML = (usedBytes / 1e6).toFixed(1) + '<span class="unit">MB</span>';
+        });
+        var upRate = toMbps(ul.bytes, ul.ms);
+        if (upRate > 0) {
+          upRates.push(upRate);
+          elUp.innerHTML = fmtMbps(upRate);
+        }
+      }
+      if (upRates.length) result.up = Math.max.apply(null, upRates);
+      elUp.innerHTML = fmtMbps(result.up);
+      document.getElementById("m-data").innerHTML = (usedBytes / 1e6).toFixed(1) + '<span class="unit">MB</span>';
+
+      if (speedAborted) result.partial = true;
+    } catch (err) {
+      if (speedAborted) result.partial = true;
+      else if (!result.down && !result.up && result.latency == null) {
+        speedProgress.textContent = "测速失败：" + ((err && err.message) ? "请检查网络后重试。" : "请检查网络后重试。");
+        setSpeedRunning(false);
+        speedStart.textContent = "重新测速";
+        return;
+      } else {
+        result.partial = true;
+      }
+    }
+
+    var ipText = lastExit.text;
+    try { ipText = (await ipPromise) || lastExit.text; } catch (e) {}
+
+    var rec = {
+      t: Date.now(),
+      label: label,
+      ip: ipText || "",
+      down: result.down,
+      up: result.up,
+      latency: result.latency,
+      jitter: result.jitter,
+      loaded: result.loaded,
+      streams: streams,
+      partial: !!result.partial
+    };
+    if (rec.down != null || rec.up != null || rec.latency != null) {
+      var hist = loadHistory();
+      hist.unshift(rec);
+      saveHistory(hist);
+      renderHistory();
+    }
+
+    setSpeedRunning(false);
+    speedStart.textContent = "再测一次";
+    if (speedAborted) speedProgress.textContent = "已停止。已保存当前拿到的结果。";
+    else speedProgress.textContent = "测速完成。可改节点名称后再测一次，方便对比。";
+    speedProgress.classList.remove("hidden");
+  }
+
   if (/[?&]autostart=1(?:&|$)/.test(location.search)) {
     startRun();
+  }
+  if (/[?&]autospeed=1(?:&|$)/.test(location.search)) {
+    startSpeed();
   }
 })();
 </script>
